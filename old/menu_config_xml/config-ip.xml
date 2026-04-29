@@ -1,0 +1,221 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CLISH_MODULE xmlns="http://clish.sourceforge.net/XMLSchema"
+              xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+              xsi:schemaLocation="http://clish.sourceforge.net/XMLSchema
+                     http://clish.sourceforge.net/XMLSchema/clish.xsd">
+    <!--  =======================================================-->
+    <VIEW name="main">
+        <!--===================================================-->
+
+        <COMMAND name="network ipif"
+             help="network interfaces settings and status">
+            <PARAM name="config"
+                   test='"${access_level}" = "admin"'
+                   help="network interfaces settings "
+                   optional="true"
+                   order="true"
+                   mode="subcommand"
+                   ptype="SUBCOMMAND">
+                <PARAM name="ifname"
+                       help="type interfaces name"
+                       optional="false"
+                       order="true"
+                       mode="subcommand"
+                       ptype="SUBCOMMAND">
+                    <PARAM name="ifnameValue"
+                           help=" - interfaces name"
+                           optional="false"
+                           order="true"
+                           ptype="STRING"/>
+                </PARAM>
+                <PARAM name="proto"
+                       test='-n $ifnameValue'
+                       help="choose protocol STATIC or DHCP for interface"
+                       optional="false"
+                       mode="switch"
+                       ptype="SUBCOMMAND">
+                    <PARAM name="protoValue"
+                           help=" - static / dhcp"
+                           ptype="IF_PROTO"/>
+                </PARAM>
+
+                <PARAM name="ip_address"
+                       test='${protoValue} = "static"'
+                       help="set ip address for interface"
+                       optional="false"
+                       order="false"
+                       mode="subcommand"
+                       ptype="SUBCOMMAND">
+                    <PARAM name="ipaddress"
+                           optional="false"
+                           help=" - ip address "
+                           ptype="IP_ADDR"/>
+                </PARAM>
+
+                <PARAM name="netmask"
+                       test='${protoValue} = "static"'
+                       help="netmask for interface"
+                       optional="false"
+                       order="true"
+                       mode="subcommand"
+                       ptype="SUBCOMMAND">
+                    <PARAM name="netmaskIP"
+                           optional="false"
+                           help=" - netmask"
+                           ptype="IP_ADDR_MASK"/>
+                </PARAM>
+
+                <PARAM name="gateway"
+                       test='${protoValue} = "static"'
+                       help="gateway for interface"
+                       order="true"
+                       optional="true"
+                       mode="subcommand"
+                       ptype="SUBCOMMAND">
+                    <PARAM name="gatewayIP"
+                           optional="false"
+                           help=" - gateway address"
+                           ptype="IP_ADDR"/>
+                </PARAM>
+
+                <PARAM name="dns"
+                       test='${protoValue} = "static"'
+                       help="DNS for interface"
+                       optional="true"
+                       order="false"
+                       mode="subcommand"
+                       ptype="SUBCOMMAND">
+                    <PARAM name="DNSIP"
+                           optional="false"
+                           help=" - DNS address for interface"
+                           ptype="IP_ADDR"/>
+                </PARAM>
+            </PARAM>
+
+            <PARAM name="show"
+                   help="show arp, fdb, network and packet status"
+                   test='-z "${config}"'
+                   optional="false"
+                   order="true"
+                   mode="subcommand"
+                   ptype="SUBCOMMAND">
+                <PARAM name="status"
+                       help="show arp, fdb, network and packet status"
+                       test='-z "${config}"'
+                       optional="false"
+                       order="true"
+                       mode="subcommand"
+                       ptype="SUBCOMMAND">
+                    <PARAM name="arp"
+                           test='-z "${fdb}" -a -z "${network}" -a -z "${packet}"'
+                           help="show arp table"
+                           optional="true"
+                           order="true"
+                           mode="subcommand"
+                           ptype="SUBCOMMAND">
+                    </PARAM>
+                    <PARAM name="fdb"
+                           test='-z "${arp}" -a -z "${network}" -a -z "${packet}"'
+                           help="show fdb table"
+                           optional="true"
+                           order="true"
+                           mode="subcommand"
+                           ptype="SUBCOMMAND">
+                        <PARAM name="ports"
+                               help="choose port range for show fdb table"
+                               optional="true"
+                               order="true"
+                               mode="subcommand"
+                               ptype="SUBCOMMAND"/>
+                        <PARAM name="portValue"
+                               test = '-n "${ports}"'
+                               optional="false"
+                               order="true"
+                               help=" - for fdb table"
+                               ptype="PORT_NUM_LIST_1_10"/>
+                    </PARAM>
+                    <PARAM name="packet"
+                           test='-z "${fdb}" -a -z "${network}" -a -z "${arp}"'
+                           help="show packet status"
+                           optional="true"
+                           order="true"
+                           mode="subcommand"
+                           ptype="SUBCOMMAND">
+                        <PARAM name="ports"
+                               help="choose port range for packet"
+                               optional="true"
+                               order="true"
+                               mode="subcommand"
+                               ptype="SUBCOMMAND"/>
+                        <PARAM name="portValue"
+                               test = '-n "${ports}"'
+                               optional="false"
+                               order="true"
+                               help=" - for packet status"
+                               ptype="PORT_NUM_LIST_1_10"/>
+                    </PARAM>
+                    <PARAM name="network"
+                           test='-z "${fdb}" -a -z "${arp}" -a -z "${packet}"'
+                           help="show network interfaces"
+                           optional="true"
+                           mode="subcommand"
+                           ptype="SUBCOMMAND">
+                    </PARAM>
+                </PARAM>
+            </PARAM>
+
+            <ACTION>
+                # Отладочный вывод
+                echo "DEBUG: config='${config}'"
+                echo "DEBUG: show='${show}'"
+                echo "DEBUG: network='${network}'"
+
+                # CONFIG COMMANDS
+                if [ -n "${config}" ]; then
+                    CMD="/usr/share/tf_clish/dispatcher.lua"
+                    CMD="$CMD module=ipif"
+                    CMD="$CMD command=config"
+                    CMD="$CMD ifname=${ifnameValue}"
+                    CMD="$CMD proto=${protoValue}"
+
+                    [ -n "${ipaddress}" ] &amp;&amp; CMD="$CMD ip=${ipaddress}"
+                    [ -n "${netmaskIP}" ] &amp; CMD="$CMD netmask=${netmaskIP}"
+                    [ -n "${gatewayIP}" ] &amp; CMD="$CMD gateway=${gatewayIP}"
+                    [ -n "${DNSIP}" ] &amp; CMD="$CMD dns=${DNSIP}"
+
+                    echo "DEBUG: Executing: $CMD"
+                    $CMD
+                fi
+
+                # SHOW COMMANDS
+                if [ -n "${show}" ]; then
+                    CMD="/usr/share/tf_clish/dispatcher.lua"
+                    CMD="$CMD module=ipif"
+                    CMD="$CMD command=show"
+
+                if [ -n "${network}" ]; then
+                    CMD="$CMD show_type=network"
+                    elif [ -n "${status}" ]; then
+                    CMD="$CMD show_type=status"
+
+                if [ -n "${arp}" ]; then
+                    CMD="$CMD sub_type=arp"
+                elif [ -n "${fdb}" ]; then
+                    CMD="$CMD sub_type=fdb"
+                    [ -n "${portValue}" ] &amp; CMD="$CMD ports=${portValue}"
+                elif [ -n "${packet}" ]; then
+                    CMD="$CMD sub_type=packet"
+                    [ -n "${portValue}" ] &amp; CMD="$CMD ports=${portValue}"
+                fi
+                else
+                    CMD="$CMD show_type=network"
+                fi
+
+                echo "DEBUG: Executing: $CMD"
+                $CMD
+                fi
+            </ACTION>
+		</COMMAND>
+	</VIEW>
+    <!--=======================================================-->
+</CLISH_MODULE>

@@ -1,0 +1,250 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CLISH_MODULE xmlns="http://clish.sourceforge.net/XMLSchema"
+              xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+              xsi:schemaLocation="http://clish.sourceforge.net/XMLSchema
+                     http://clish.sourceforge.net/XMLSchema/clish.xsd">
+    <!--  =======================================================-->
+    <VIEW name="main">
+        <COMMAND name="network ports"
+                 help="port settings mirroring and status">
+            <PARAM name="config"
+                   test='"${access_level}" = "admin" -a -z "${mirroring}" -a -z "${show}"'
+                   help="port settings - speed, flow_control, poe"
+                   optional="true"
+                   order="false"
+                   mode="subcommand"
+                   ptype="SUBCOMMAND">
+                <PARAM name="ports"
+                       help="choose port range"
+                       optional="false"
+                       order="true"
+                       mode="subcommand"
+                       ptype="SUBCOMMAND">
+                    <PARAM name="portValue"
+                           test = '-n "${ports}"'
+                           optional="false"
+                           order="true"
+                           help=" - for port settings"
+                           ptype="PORT_NUM_LIST_1_10"/>
+                </PARAM>
+
+                <PARAM name="state"
+                       test='-n "${ports}""'
+                       help="set port state"
+                       optional="true"
+                       mode="subcommand"
+                       ptype="SUBCOMMAND">
+                    <PARAM name="stateValue"
+                           help=" - port state"
+                           ptype="STATE_DE"/>
+                </PARAM>
+
+                <PARAM name="speed"
+                       test='-n "${ports}"'
+                       help="set port speed"
+                       optional="true"
+                       mode="subcommand"
+                       ptype="SUBCOMMAND">
+                    <PARAM name="speedValue"
+                           help=" - port speed value"
+                           ptype="PORT_SPEED"/>
+                </PARAM>
+
+                <PARAM name="flow_control"
+                       test='-n "${ports}"'
+                       help="set flow control"
+                       optional="true"
+                       mode="subcommand"
+                       ptype="SUBCOMMAND">
+                    <PARAM name="flow_controlValue"
+                           help=" - port flow control"
+                           ptype="STATE_DE"/>
+                </PARAM>
+
+                <PARAM name="poe"
+                       test='-n "${ports}"'
+                       help="set PoE type"
+                       optional="true"
+                       mode="subcommand"
+                       ptype="SUBCOMMAND">
+                    <PARAM name="poeValue"
+                           help=" - PoE type"
+                           ptype="STATE_DE"/>
+                </PARAM>
+            </PARAM>
+
+            <PARAM name="mirroring"
+                   test='"${access_level}" = "admin" -a -z "${config}"'
+                   help="configure port mirroring"
+                   optional="true"
+                   order="false"
+                   mode="subcommand"
+                   ptype="SUBCOMMAND">
+                <PARAM name="state"
+                       help=" set port mirroring state"
+                       optional="true"
+                       order="false"
+                       mode="subcommand"
+                       ptype="SUBCOMMAND">
+                    <PARAM name="stateValue"
+                           test = '-n "${state}"'
+                           optional="false"
+                           order="true"
+                           help=" - set port mirroring state"
+                           ptype="STATE"/>
+                </PARAM>>
+                <PARAM name="destination"
+                       help=" set destination port"
+                       optional="true"
+                       order="false"
+                       mode="subcommand"
+                       ptype="SUBCOMMAND">
+                    <PARAM name="destinationValue"
+                           test = '-n "${destination}"'
+                           optional="false"
+                           order="true"
+                           help=" - set destination port"
+                           ptype="NUM_1_10"/>
+                </PARAM>>
+                <PARAM name="source"
+                       optional="true"
+                       order="false"
+                       help=" - set destination port"
+                       mode="subcommand"
+                       ptype="SUBCOMMAND">
+                    <PARAM name="sourceValue"
+                           test = '-n "${source}"'
+                           optional="false"
+                           order="true"
+                           help=" - set source port"
+                           ptype="PORT_NUM_LIST_1_10"/>
+                    <PARAM name="mode"
+                           test = '-n "${sourceValue}"'
+                           optional="false"
+                           order="true"
+                           help=" - set mode"
+                           mode="subcommand"
+                           ptype="SUBCOMMAND">
+                        <PARAM name="modeValue"
+                               optional="false"
+                               order="true"
+                               help=" - set mode RX, TX, RX/TX"
+                               ptype="MIRRORING_MODE"/>
+                    </PARAM>
+                </PARAM>
+            </PARAM>
+
+            <PARAM name="show"
+                   help="show port status and settings"
+                   test='-z "${config}" -a -z "${mirroring}"'
+                   optional="false"
+                   order="false"
+                   mode="subcommand"
+                   ptype="SUBCOMMAND">
+                <PARAM name="status"
+                       help="show port status"
+                       test='-z "${configuration}"'
+                       optional="true"
+                       order="true"
+                       mode="subcommand"
+                       ptype="SUBCOMMAND">
+                    <PARAM name="port"
+                           help="choose port range"
+                           optional="false"
+                           order="rue"
+                           mode="subcommand"
+                           ptype="SUBCOMMAND">
+                        <PARAM
+                                name="portValue"
+                                help="set port range"
+                                ptype="PORT_NUM_LIST_1_10"/>
+                    </PARAM>
+                </PARAM>
+                ?
+                <PARAM name="configuration"
+                       help="show port configuration"
+                       test='-z "${status}" -a "${show_access_level}" = "admin"'
+                       optional="false"
+                       order="true"
+                       mode="subcommand"
+                       ptype="SUBCOMMAND">
+                    <PARAM name="port"
+                           help="choose port range"
+                           optional="false"
+                           order="rue"
+                           mode="subcommand"
+                           ptype="SUBCOMMAND">
+                        <PARAM
+                                name="portValue"
+                                help="set port range"
+                                ptype="PORT_NUM_LIST_1_10"/>
+                    </PARAM>
+                </PARAM>
+            </PARAM>
+
+            <ACTION>
+                if [[ -n "${config}" ]]; then
+                    cmd=""
+                    if [[  -n "${stateValue}" ]]; then
+                        /etc/tf_clish/scripts/port/config_ports_poe.lua "state" ${portValue} ${stateValue}
+                        cmd="1"
+                    fi
+                    if [[  -n "${speedValue}" ]]; then
+                        /etc/tf_clish/scripts/port/config_ports_poe.lua "speed" ${portValue} ${speedValue}
+                        cmd="1"
+                    fi
+                    if [[  -n "${flow_controlValue}" ]]; then
+                        /etc/tf_clish/scripts/port/config_ports_poe.lua "flow" ${portValue} ${flow_controlValue}
+                        cmd="1"
+                    fi
+                    if [[  -n "${poeValue}" ]]; then
+                        /etc/tf_clish/scripts/port/config_ports_poe.lua "poe" ${portValue} ${poeValue}
+                        cmd="1"
+                    fi
+
+                    if [[ -z "$cmd" ]]; then
+                        echo "error: Incompleted command"
+                    fi
+                fi
+
+                if [[ -n "${show}" ]]; then
+                    if [[ -n "${configuration}" ]]; then
+                        if [[ -n "${port}" ]]; then
+                            /etc/tf_clish/scripts/port/show_port.lua  "config" ${portValue}
+                        else
+                            /etc/tf_clish/scripts/port/show_port.lua  "config" "1-10"
+                        fi
+                    fi
+
+                    if [[ -n "${status}" ]]; then
+                        if [[ -n "${port}" ]]; then
+                            /etc/tf_clish/scripts/port/show_port.lua "status" ${portValue}
+                        else
+                            /etc/tf_clish/scripts/port/show_port.lua "status" "1-10"
+                        fi
+                    fi
+                fi
+
+                if [[ -n "${mirroring}" ]]; then
+                    if [[ -n "${stateValue}" ]]; then
+                        /etc/tf_clish/scripts/port/config_ports_mirror.lua "state"  ${stateValue}
+                        cmd="1"
+                    fi
+                    if [[ -n "${destinationValue}" ]]; then
+                        /etc/tf_clish/scripts/port/config_ports_mirror.lua "destination" ${destinationValue}
+                        cmd="1"
+                    fi
+                    if [[ -n "${sourceValue}" &amp;&amp; -n "${modeValue}" ]]; then
+                         /etc/tf_clish/scripts/port/config_ports_mirror.lua "source" ${sourceValue}  ${modeValue}
+                         cmd="1"
+                    fi
+
+                    if [[ -z "$cmd" ]]; then
+                        echo "error: Incompleted command"
+                    fi
+                fi
+            </ACTION>
+        </COMMAND>
+    </VIEW>
+</CLISH_MODULE>
+

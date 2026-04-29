@@ -1,0 +1,6 @@
+config core 'main'
+    option log_level 'info'
+    option log_commands '1'
+    option log_file '/var/log/tf_clish.log'
+    option cmd_log_file '/var/log/tf_clish_commands.log'
+    option enable_debug '1'
