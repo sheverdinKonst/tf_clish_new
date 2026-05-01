@@ -1,9 +1,13 @@
-local M = {}
+local ubus_client = {}
 
 local dkjson = require("dkjson")
 
+-- Флаг для управления выводом отладочной информации
+-- В будущем можно связать с настройками в /etc/config/tf_clish
+ubus_client.debug_mode = false
+
 local function execute_command(command, silent)
-    if not silent then
+    if ubus_client.debug_mode and not silent then
         print("DEBUG ubus: Executing: " .. command)
     end
 
@@ -16,13 +20,13 @@ local function execute_command(command, silent)
     local success, exit_type, exit_code = handle:close()
 
     if not success then
-        if not silent then
+        if ubus_client.debug_mode and not silent then
             print("DEBUG ubus: Command failed with exit code: " .. tostring(exit_code))
         end
         return result, "Command failed with exit code: " .. tostring(exit_code), exit_code
     end
 
-    if not silent then
+    if ubus_client.debug_mode and not silent then
         print("DEBUG ubus: Result: '" .. tostring(result) .. "'")
     end
 
@@ -43,15 +47,17 @@ local function decode_json(json_str)
     local obj, pos, err = dkjson.decode(json_str, 1, nil)
 
     if err then
-        print("DEBUG ubus: JSON decode error: " .. tostring(err))
-        print("DEBUG ubus: JSON string: " .. json_str)
-        return nil, err
+        if ubus_client.debug_mode then
+            print("DEBUG ubus: JSON decode error: " .. tostring(err))
+            print("DEBUG ubus: JSON string: " .. json_str)
+        end
+        return nil, "JSON decode error: " .. tostring(err)
     end
 
     return obj, nil
 end
 
-function M.call(service, method, params)
+function ubus_client.call(service, method, params)
     local cmd = "ubus call " .. service .. " " .. method
 
     if params then
@@ -67,7 +73,7 @@ function M.call(service, method, params)
     return decode_json(result)
 end
 
-function M.network_dump()
+function ubus_client.network_dump()
     local cmd = "ubus call network.interface dump"
 
     local result, err, exit_code = execute_command(cmd)
@@ -78,7 +84,7 @@ function M.network_dump()
     return decode_json(result)
 end
 
-function M.uci_get_all(config, section_type, section_name)
+function ubus_client.uci_get_all(config, section_type, section_name)
     local params = {
         config = config
     }
@@ -102,7 +108,7 @@ function M.uci_get_all(config, section_type, section_name)
     return decode_json(result)
 end
 
-function M.uci_get(config, section, option)
+function ubus_client.uci_get(config, section, option)
     local params = {
         config = config,
         section = section
@@ -122,7 +128,7 @@ function M.uci_get(config, section, option)
     return decode_json(result)
 end
 
-function M.uci_set(config, section, values, option_type)
+function ubus_client.uci_set(config, section, values, option_type)
     local params = {
         config = config,
         section = section,
@@ -138,13 +144,16 @@ function M.uci_set(config, section, values, option_type)
     -- Для set команд пустой ответ - это нормально (успех)
     local result, err, exit_code = execute_command(cmd, true)  -- silent mode
 
-    -- Выводим только результат
     if err and exit_code ~= 0 then
-        print("DEBUG ubus: uci_set error: " .. tostring(err))
+        if ubus_client.debug_mode then
+            print("DEBUG ubus: uci_set error: " .. tostring(err))
+        end
         return nil, err
     end
 
-    print("DEBUG ubus: uci_set completed successfully")
+    if ubus_client.debug_mode then
+        print("DEBUG ubus: uci_set completed successfully")
+    end
 
     -- Если ответ не пустой, пробуем декодировать JSON
     if result and result ~= "" then
@@ -155,7 +164,7 @@ function M.uci_set(config, section, values, option_type)
     return {success = true}, nil
 end
 
-function M.uci_add(config, option_type, name)
+function ubus_client.uci_add(config, option_type, name)
     local params = {
         config = config,
         type = option_type
@@ -164,10 +173,10 @@ function M.uci_add(config, option_type, name)
         params.name = name
     end
 
-    return M.call("uci", "add", params)
+    return ubus_client.call("uci", "add", params)
 end
 
-function M.uci_delete(config, section, options)
+function ubus_client.uci_delete(config, section, options)
     local params = {
         config = config,
         section = section
@@ -183,11 +192,15 @@ function M.uci_delete(config, section, options)
     local result, err, exit_code = execute_command(cmd, true)
 
     if err and exit_code ~= 0 then
-        print("DEBUG ubus: uci_delete error: " .. tostring(err))
+        if ubus_client.debug_mode then
+            print("DEBUG ubus: uci_delete error: " .. tostring(err))
+        end
         return nil, err
     end
 
-    print("DEBUG ubus: uci_delete completed successfully")
+    if ubus_client.debug_mode then
+        print("DEBUG ubus: uci_delete completed successfully")
+    end
 
     if result and result ~= "" then
         return decode_json(result)
@@ -196,7 +209,7 @@ function M.uci_delete(config, section, options)
     return {success = true}, nil
 end
 
-function M.uci_changes(config)
+function ubus_client.uci_changes(config)
     local params = {}
     if config then
         params.config = config
@@ -214,28 +227,32 @@ function M.uci_changes(config)
     return decoded, decode_err or err
 end
 
-function M.uci_commit(config)
+function ubus_client.uci_commit(config)
     local params = {}
     if config then
         params.config = config
     end
 
-    return M.call("uci", "commit", params)
+    return ubus_client.call("uci", "commit", params)
 end
 
-function M.reload_config()
-    return M.call("service", "reload_config", {})
+function ubus_client.reload_config()
+    return ubus_client.call("service", "reload_config", {})
 end
 
-function M.network_reload()
-    print("DEBUG ubus: Reloading network...")
+function ubus_client.network_reload()
+    if ubus_client.debug_mode then
+        print("DEBUG ubus: Reloading network...")
+    end
 
     -- Пробуем разные способы перезагрузки сети
     local cmd1 = "ubus call service network '{\"name\":\"reload\"}'"
     local result1, err1, code1 = execute_command(cmd1, true)
 
     if not err1 or code1 == 0 then
-        print("DEBUG ubus: Network reload via service succeeded")
+        if ubus_client.debug_mode then
+            print("DEBUG ubus: Network reload via service succeeded")
+        end
         return true, nil
     end
 
@@ -244,11 +261,13 @@ function M.network_reload()
     local result2, err2, code2 = execute_command(cmd2, true)
 
     if not err2 or code2 == 0 then
-        print("DEBUG ubus: Network reload via init.d succeeded")
+        if ubus_client.debug_mode then
+            print("DEBUG ubus: Network reload via init.d succeeded")
+        end
         return true, nil
     end
 
     return false, "Failed to reload network"
 end
 
-return M
+return ubus_client
