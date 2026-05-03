@@ -100,7 +100,38 @@ function parser.execute(cmd_tree, input, user_role)
             current_node = found_node
             context[original_key] = true -- Сохраняем оригинальный ключ в контекст, даже если ввели алиас
         elseif current_node.type then
+            -- Это значение (например, номер порта). Проверяем его валидатором!
+
+            if current_node.type == "enum" then
+                local valid_enum = false
+                for _, v in ipairs(current_node.values) do
+                    if v == token then valid_enum = true; break end
+                end
+                if not valid_enum then return false, "Недопустимое значение: " .. token end
+                context[current_node.name or "value"] = token
+            else
+                local is_valid, result_or_err = validators.check(token, current_node.type)
+                if not is_valid then return false, result_or_err end
+                context[current_node.name or "value"] = result_or_err
+            end
+
+            -- === ВОТ ОН: ДИНАМИЧЕСКИЙ ПАРСЕР И ПРАВИЛЬНЫЙ ШАГ ===
+            if current_node.next then
+                if type(current_node.next) == "function" then
+                    -- Если next - это функция, выполняем её на лету, передавая то, что юзер уже ввел!
+                    current_node = current_node.next(context)
+                else
+                    current_node = current_node.next
+                end
+            else
+                -- Если next нет (это конечный узел с параметром, как vlan_id),
+                -- мы ОСТАЕМСЯ на нем. Тогда в конце строки сработает его handler!
+            end
+
+        else
+            return false, "Синтаксическая ошибка. Неизвестный параметр: " .. token
         end
+
     end
     return true, "Команда распознана  " .. input
 end

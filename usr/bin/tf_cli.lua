@@ -7,10 +7,12 @@
 ---
 
 -- Добавляем путь поиска, если запускаем не из стандартных директорий
-package.path = "/usr/share/lua/?.lua;" .. package.path
 package.path = "/usr/tf_clish/?.lua;" .. package.path
+package.path = "/usr/lib/?.so;" .. package.path
 
---local linenoise = require("linenoise")
+--package.path = "/usr/tf_clish/;" .. package.path
+
+local linenoise = require("linenoise")
 local parser = require("core.parser")
 local printer = require("core.printer")
 
@@ -66,13 +68,13 @@ else
 end
 
 local function get_input(prompt_text)
-    if has_linenoise then
+    --if has_linenoise then
         return linenoise.line(prompt_text)
-    else
-        io.write(prompt_text)
-        io.flush()
-        return io.read("*l") -- Читаем стандартный ввод
-    end
+    --else
+     --   io.write(prompt_text)
+     --   io.flush()
+     --   return io.read("*l") -- Читаем стандартный ввод
+    --end
 end
 
 local function save_history(line)
@@ -100,11 +102,20 @@ while true do
     if line ~= "" then
         save_history(line)
 
-        local success, result_or_err = pcall(parser.execute, root_schema, line, role)
+        -- Правильно ловим все 3 возвращаемых значения:
+        -- success (упал ли сам скрипт), status (true/false от парсера), msg (сообщение/результат)
+        local success, status, msg = pcall(parser.execute, root_schema, line, role)
+
         if not success then
-            printer.error("System fault: " .. tostring(result_or_err))
-        elseif type(result_or_err) == "string" then
-            printer.info(result_or_err)
+            -- Критическая ошибка Lua-кода (опечатка, nil exception и т.д.)
+            printer.error("System fault: " .. tostring(status))
+        elseif status == false then
+            -- Логическая ошибка (Неполная команда, неверный порт)
+            printer.error(msg or "Команда не завершена или введена неверно.")
+        else
+            -- Успешное выполнение
+            if type(msg) == "string" then printer.success(msg) end
+            if type(status) == "string" then printer.info(status) end
         end
     end
 end

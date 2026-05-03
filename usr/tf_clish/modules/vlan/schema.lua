@@ -4,7 +4,7 @@
 --- DateTime: 5/2/26 12:00 AM
 ---
 
-local handler = require("tf_clish.modules.vlan.handler")
+local handler = require("modules.vlan.handler")
 
 return {
     help = "VLAN configure and show status",
