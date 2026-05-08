@@ -12,7 +12,7 @@ package.path = "/usr/lib/?.so;" .. package.path
 
 --package.path = "/usr/tf_clish/;" .. package.path
 
-local linenoise = require("linenoise")
+--local linenoise = require("linenoise")
 local parser = require("core.parser")
 local printer = require("core.printer")
 

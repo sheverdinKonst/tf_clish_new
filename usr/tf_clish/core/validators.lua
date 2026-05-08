@@ -61,6 +61,10 @@ end
 -- ---------------------------------------------------------
 function validators.validate_vlan_id_list(input_str)
     local clean_input = input_str:gsub("%s+", "")
+    -- Добавляем поддержку слова "all" (любой регистр: all, ALL, All)
+    if clean_input:lower() == "all" then
+        return true, "all"
+    end
     local parsed_vlans = {}
     local used_vlans = {}
 

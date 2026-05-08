@@ -40,7 +40,7 @@ end
 
 function printer.error(msg)
     -- Ошибки всегда пишем в stderr, это критично важно для автотестов!
-    io.stderr:write(colorize("Error: " .. msg, "red") .. "\n")
+    io.stderr:write(printer.colorize("Error: " .. msg, "red") .. "\n")
 end
 
 return printer

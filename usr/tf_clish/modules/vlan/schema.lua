@@ -49,8 +49,8 @@ return {
             subcommands = {
                 configuration = {
                     subcommands = {
-                        all = { handler = handler.show_all },
-                        vlan_id = { type = "VLAN_ID_LIST", name = "vlan_ids", handler = handler.show_specific }
+                        all = { handler = handler.show_configuration },
+                        vlan_id = { type = "VLAN_ID_LIST", name = "vlan_ids", handler = handler.show_configuration }
                     }
                 }
             }
