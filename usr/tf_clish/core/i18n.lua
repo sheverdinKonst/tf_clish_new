@@ -6,7 +6,7 @@
 
 -- /usr/tf_clish/core/i18n.lua
 local i18n = {}
-local ubus = require("tf_clish.core.ubus_client")
+local ubus = require("core.ubus_client")
 
 -- По умолчанию английский
 local current_lang = "en"

@@ -19,6 +19,13 @@ local printer = require("core.printer")
 -- Пытаемся безопасно загрузить linenoise
 local has_linenoise, linenoise = pcall(require, "linenoise")
 
+-- === ПРОБУЖДАЕМ UTF-8 ДВИЖОК ===
+if linenoise.enableutf8 then
+    linenoise.enableutf8()
+else
+    print("can not open linenoise.enableutf8")
+end
+
 -- Глобальное дерево команд (пока пустое, позже подключим сюда схемы)
 local root_schema = {
     subcommands = {
