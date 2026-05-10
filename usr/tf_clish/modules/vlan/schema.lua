@@ -1,5 +1,22 @@
 local handler = require("modules.vlan.handler")
 
+local function get_vlan_hints(include_all)
+    local ubus = require("core.ubus_client")
+    local net = ubus.call("uci", "get", { config = "network" })
+    local hints = {}
+
+    if include_all then table.insert(hints, "all") end
+
+    if net and net.values then
+        for _, sec in pairs(net.values) do
+            if sec[".type"] == "bridge-vlan" and sec.vlan then
+                table.insert(hints, sec.vlan)
+            end
+        end
+    end
+    return hints
+end
+
 -- Переиспользуемый узел для портов
 local port_node = {
     type = "PORT_NUM_LIST", -- Используем ваш валидатор
@@ -70,7 +87,7 @@ return {
 
                         -- 2. ВЕТКА NAME
                         name = {
-                            type = "STRING_SAFE",
+                            type = "STRING_UTF8",
                             name = "vlan_name",
                             help = "Имя/Описание VLAN",
                             handler = handler.config_name
