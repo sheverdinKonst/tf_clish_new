@@ -256,6 +256,7 @@ function handler.show_configuration(context)
 end
 
 -- Обработка команды: network mngt_vlan interface <ifname> vlan_id <vid> action ...
+-- Обработка команды: network config mngt_vlan interface <ifname> vlan_id <vid> action ...
 function handler.mngtVlan_handler(context)
     local net_config = ubus.call("uci", "get", { config = "network" })
     if not net_config then return false, T("Failed to access UCI.", "Ошибка доступа к UCI.") end
@@ -279,11 +280,17 @@ function handler.mngtVlan_handler(context)
     if action == "add" then
         if iface_exists then return false, T("Interface already exists.", "Интерфейс " .. ifname .. " уже существует.") end
 
-        -- Создаем L3-заглушку
+        -- Шаг 1: Явно создаем секцию интерфейса через UBUS
+        logger.debug("UBUS_CMD: ubus call uci add '{\"config\":\"network\",\"type\":\"interface\",\"name\":\"" .. ifname .. "\"}'")
+        ubus.call("uci", "add", { config = "network", type = "interface", name = ifname })
+
+        -- Шаг 2: Наполняем её параметрами
+        logger.debug("UBUS_CMD: ubus call uci set '{\"config\":\"network\",\"section\":\"" .. ifname .. "\",\"values\":{\"device\":\"switch." .. vid .. "\",\"proto\":\"static\"}}'")
         ubus.call("uci", "set", {
-            config = "network", section = ifname, type = "interface",
+            config = "network", section = ifname,
             values = { device = "switch." .. vid, proto = "static" }
         })
+
         printer.warning(T(
             "Interface created. Please configure IP via 'ipif' module.",
             "Управляющий интерфейс создан. IP-адрес необходимо настроить в модуле интерфейсов."
@@ -292,6 +299,7 @@ function handler.mngtVlan_handler(context)
     elseif action == "edit" then
         if not iface_exists then return false, T("Interface not found.", "Интерфейс " .. ifname .. " не найден.") end
 
+        logger.debug("UBUS_CMD: ubus call uci set '{\"config\":\"network\",\"section\":\"" .. ifname .. "\",\"values\":{\"device\":\"switch." .. vid .. "\"}}'")
         ubus.call("uci", "set", {
             config = "network", section = ifname,
             values = { device = "switch." .. vid }
@@ -299,13 +307,36 @@ function handler.mngtVlan_handler(context)
 
     elseif action == "delete" then
         if not iface_exists then return false, T("Interface not found.", "Интерфейс " .. ifname .. " не найден.") end
-        -- Как вы и просили: удаление самого интерфейса лучше делать в ipif,
-        -- но раз у нас в схеме vlan есть action delete для mngt_vlan, мы стираем секцию из конфига.
+
+        logger.debug("UBUS_CMD: ubus call uci delete '{\"config\":\"network\",\"section\":\"" .. ifname .. "\"}'")
         ubus.call("uci", "delete", { config = "network", section = ifname })
     end
 
-    --ubus.call("uci", "commit", { config = "network" })
     return true, T("Management VLAN updated.", "Управляющий VLAN успешно обновлен.")
+end
+
+-- Обработка команды: network vlan config vlanid X name Y
+function handler.config_name(context)
+    local name = context.vlan_name
+    for _, vid in ipairs(context.vlan_ids) do
+        local sec_name = "vlan" .. tostring(vid)
+        ubus.call("uci", "set", { config = "network", section = sec_name, values = { descr = name } })
+    end
+    -- ubus.call("uci", "commit", { config = "network" }) -- Закомментировано по вашей логике транзакций
+    printer.success(T("VLAN name successfully updated in candidate config.", "Имя VLAN успешно обновлено в предварительной конфигурации."))
+    return true
+end
+
+-- Обработка команды: network vlan config vlanid X state Y
+function handler.config_state(context)
+    local state = context.vlan_state
+    for _, vid in ipairs(context.vlan_ids) do
+        local sec_name = "vlan" .. tostring(vid)
+        ubus.call("uci", "set", { config = "network", section = sec_name, values = { state = state } })
+    end
+    -- ubus.call("uci", "commit", { config = "network" })
+    printer.success(T("VLAN state successfully updated.", "Состояние VLAN успешно обновлено."))
+    return true
 end
 
 return handler

@@ -19,7 +19,7 @@ end
 
 -- Переиспользуемый узел для портов
 local port_node = {
-    type = "PORT_NUM_LIST", -- Используем ваш валидатор
+    type = "PORT_NUM_LIST",
     name = "ports",
     help = "Список портов (например: 1,3-5)",
     handler = handler.config_action
@@ -30,7 +30,7 @@ local tag_node_add_edit = {
     subcommands = {
         untagged   = { help = "Нетегированные порты (Access)", subcommands = { ports = port_node } },
         tagged     = { help = "Тегированные порты (Trunk)", subcommands = { ports = port_node } },
-        not_member = { help = "Исключить порты из VLAN", subcommands = { ports = port_node } } -- Добавили эту строку!
+        not_member = { help = "Исключить порты из VLAN", subcommands = { ports = port_node } }
     }
 }
 
@@ -41,34 +41,21 @@ return {
             access = "admin",
             help = "Configure VLAN parameters",
             subcommands = {
+
+                -- === СОСЕД 1: НАСТРОЙКА САМОГО VLAN ===
                 vlanid = {
                     type = "VLAN_ID_LIST",
                     name = "vlan_ids",
                     help = "Set VLAN ID (e.g. 10, 20-30)",
-
-                    -- Динамическая подсказка по TAB: выдаст уже существующие VLAN
-                    dynamic_hints = function()
-                        local ubus = require("core.ubus_client")
-                        local net = ubus.call("uci", "get", { config = "network" })
-                        local hints = {}
-                        if net and net.values then
-                            for _, sec in pairs(net.values) do
-                                if sec[".type"] == "bridge-vlan" and sec.vlan then
-                                    table.insert(hints, sec.vlan)
-                                end
-                            end
-                        end
-                        return hints
-                    end,
+                    dynamic_hints = function() return get_vlan_hints(false) end,
 
                     subcommands = {
-                        -- 1. ВЕТКА ACTION
                         action = {
                             help = "Действие с VLAN",
                             subcommands = {
                                 add = {
                                     help = "Создать VLAN или добавить порты",
-                                    handler = handler.config_action, -- <--- Позволяет нажать Enter прямо здесь!
+                                    handler = handler.config_action,
                                     subcommands = tag_node_add_edit.subcommands
                                 },
                                 edit = {
@@ -77,23 +64,19 @@ return {
                                 },
                                 delete = {
                                     help = "Удалить VLAN целиком или исключить порты",
-                                    handler = handler.config_action, -- <--- Позволяет нажать Enter прямо здесь!
+                                    handler = handler.config_action,
                                     subcommands = {
                                         not_member = { help = "Исключить порты", subcommands = { ports = port_node } }
                                     }
                                 }
                             }
                         },
-
-                        -- 2. ВЕТКА NAME
                         name = {
                             type = "STRING_UTF8",
                             name = "vlan_name",
                             help = "Имя/Описание VLAN",
                             handler = handler.config_name
                         },
-
-                        -- 3. ВЕТКА STATE
                         state = {
                             type = "enum",
                             name = "vlan_state",
@@ -103,29 +86,37 @@ return {
                         }
                     }
                 },
+
+                -- === СОСЕД 2: НАСТРОЙКА ИНТЕРФЕЙСА УПРАВЛЕНИЯ (ВЫНЕСЕНО СЮДА) ===
                 mngt_vlan = {
-                            help = "Управление интерфейсом L3 для этого VLAN",
-                            subcommands = {
-                                interface = {
-                                    type = "STRING_SAFE",
-                                    name = "ifname",
-                                    help = "Имя интерфейса (например: Mngt)",
+                    help = "Управление интерфейсом L3 для этого VLAN",
+                    subcommands = {
+                        interface = {
+                            type = "STRING_SAFE", -- Строгая защита от кириллицы!
+                            name = "ifname",
+                            help = "Имя интерфейса (например: Mngt)",
 
-                                    -- Динамические подсказки существующих интерфейсов
-                                    dynamic_hints = function()
-                                        local ubus = require("core.ubus_client")
-                                        local net = ubus.call("uci", "get", { config = "network" })
-                                        local hints = {}
-                                        if net and net.values then
-                                            for sec_name, sec in pairs(net.values) do
-                                                if sec[".type"] == "interface" then
-                                                    table.insert(hints, sec_name)
-                                                end
-                                            end
+                            -- Динамические подсказки существующих интерфейсов
+                            dynamic_hints = function()
+                                local ubus = require("core.ubus_client")
+                                local net = ubus.call("uci", "get", { config = "network" })
+                                local hints = {}
+                                if net and net.values then
+                                    for sec_name, sec in pairs(net.values) do
+                                        if sec[".type"] == "interface" then
+                                            table.insert(hints, sec_name)
                                         end
-                                        return hints
-                                    end,
+                                    end
+                                end
+                                return hints
+                            end,
 
+                            subcommands = {
+                                vlan_id = {
+                                    type = "VLAN_ID_LIST",
+                                    name = "vlan_ids",
+                                    help = "ID управляющего VLAN",
+                                    dynamic_hints = function() return get_vlan_hints(false) end,
                                     subcommands = {
                                         action = {
                                             help = "Действие с интерфейсом",
@@ -139,10 +130,11 @@ return {
                                 }
                             }
                         }
+                    }
+                }
 
             }
         },
-
         show = {
             access = "user",
             help = "Show VLAN configuration",
@@ -153,6 +145,7 @@ return {
                         vlan_id = {
                             type = "VLAN_ID_LIST",
                             name = "vlan_ids",
+                            dynamic_hints = function() return get_vlan_hints(true) end,
                             handler = handler.show_configuration
                         }
                     }

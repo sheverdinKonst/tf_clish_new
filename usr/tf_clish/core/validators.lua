@@ -1,10 +1,39 @@
 local sys_info = require("core.system_info")
+local ubus = require("core.ubus_client")
 local validators = {}
 
 -- ---------------------------------------------------------
 -- 1. Валидатор списка портов (PORT_NUM_LIST)
 -- Превращает "1,3-5,8" в таблицу {1, 3, 4, 5, 8}
 -- ---------------------------------------------------------
+-- Динамическое получение количества портов из UCI (network -> device 'switch')
+local function get_max_ports_from_uci()
+    local net = ubus.call("uci", "get", { config = "network" })
+    local max_p = 8 -- Безопасный fallback по умолчанию
+
+    if net and net.values then
+        for _, sec in pairs(net.values) do
+            -- Ищем неизменяемую секцию config device 'switch'
+            if sec[".type"] == "device" and sec.name == "switch" then
+                if type(sec.ports) == "table" then
+                    -- Перебираем list ports 'lanX'
+                    for _, port_str in ipairs(sec.ports) do
+                        local p = tonumber(string.match(port_str, "lan(%d+)"))
+                        if p and p > max_p then
+                            max_p = p
+                        end
+                    end
+                end
+                break -- Нашли нужную секцию, дальше искать не нужно
+            end
+        end
+    end
+    return max_p
+end
+
+-- Кэшируем значение при старте сессии (чтобы не дергать ubus при каждом вводе буквы)
+local SYSTEM_MAX_PORTS = get_max_ports_from_uci()
+
 function validators.validate_port_list(input_str)
     local clean_input = input_str:gsub("%s+", "")
     local parsed_ports = {}

@@ -15,6 +15,9 @@ package.path = "/usr/lib/?.so;" .. package.path
 --local linenoise = require("linenoise")
 local parser = require("core.parser")
 local printer = require("core.printer")
+local sys_info = require("core.system_info")
+
+sys_info.init()
 
 -- Пытаемся безопасно загрузить linenoise
 local has_linenoise, linenoise = pcall(require, "linenoise")
